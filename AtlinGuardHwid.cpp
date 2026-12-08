@@ -32,7 +32,7 @@ namespace {
     // Result of the last report, read by AtgHwid_LastStatus.
     std::atomic<int> g_lastStatus(ATG_HWID_STATUS_NONE);
 
-    // The TenantServer rejects control characters in an account, so only the two JSON string delimiters need escaping; anything else invalid is refused there.
+    // The AtlinGateway rejects control characters in an account, so only the two JSON string delimiters need escaping; anything else invalid is refused there.
     std::string Json(const std::string& value) {
         std::string output;
         output.reserve(value.size() + 8);
@@ -84,12 +84,12 @@ namespace {
                 running_ = false;
             }
 
-            void Observe(std::string account, std::string gatewayPeer) {
+            void Observe(std::string account, std::string proxyPeer) {
                 {
                     std::lock_guard<std::mutex> lock(mutex_);
                     if (!running_ || stop_ || queue_.size() >= kQueueLimit) return;
                     try {
-                        queue_.push_back({std::move(account), std::move(gatewayPeer)});
+                        queue_.push_back({std::move(account), std::move(proxyPeer)});
                     } catch (...) {
                         return;
                     }
@@ -100,7 +100,7 @@ namespace {
         private:
             struct Observation {
                 std::string account;
-                std::string gatewayPeer;
+                std::string proxyPeer;
             };
 
             void Run() {
@@ -115,14 +115,14 @@ namespace {
                     }
                     try {
                         g_lastStatus.store(Post("{\"version\":1,\"account\":\"" + Json(observation.account)
-                            + "\",\"gatewayPeer\":\"" + Json(observation.gatewayPeer) + "\"}"));
+                            + "\",\"proxyPeer\":\"" + Json(observation.proxyPeer) + "\"}"));
                     } catch (...) {
                         // Drop this optional observation and keep the worker alive.
                     }
                 }
             }
 
-            // One attempt per observation: on loopback a failed delivery means the TenantServer is down, and an immediate retry would not change that. Returns the HTTP status, or ATG_HWID_STATUS_UNREACHABLE when no response arrived.
+            // One attempt per observation: on loopback a failed delivery means the AtlinGateway is down, and an immediate retry would not change that. Returns the HTTP status, or ATG_HWID_STATUS_UNREACHABLE when no response arrived.
             int Post(const std::string& body) const {
                 int status = ATG_HWID_STATUS_UNREACHABLE;
                 HINTERNET session = WinHttpOpen(L"AtlinGuard-L2OFF-Hwid/1",
@@ -176,7 +176,7 @@ namespace {
         return ReporterSlot();
     }
 
-    // Same rule as the TenantServer, which reads the same file: surrounding whitespace is ignored and the token has 32 to 256 characters. The DLL also requires ASCII without control characters, because the token travels in an HTTP header.
+    // Same rule as the AtlinGateway, which reads the same file: surrounding whitespace is ignored and the token has 32 to 256 characters. The DLL also requires ASCII without control characters, because the token travels in an HTTP header.
     bool ReadToken(const std::wstring& path, std::wstring& token) {
         const HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
             OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
@@ -244,8 +244,8 @@ namespace {
         return true;
     }
 
-    // Formats an address the way the gateway registry knows it: "a.b.c.d:port" or "[ipv6]:port".
-    // A dual-stack socket reports an IPv4 gateway as ::ffff:a.b.c.d, so that form becomes IPv4.
+    // Formats an address the way the AtlinGateway proxy registry knows it: "a.b.c.d:port" or "[ipv6]:port".
+    // A dual-stack socket reports an IPv4 peer as ::ffff:a.b.c.d, so that form becomes IPv4.
     bool FormatPeer(int family, const void* address, unsigned short port, std::string& peer) {
         if (port == 0) return false;
         char text[INET6_ADDRSTRLEN] = {};
@@ -372,12 +372,12 @@ extern "C" void ATG_HWID_CALL AtgHwid_ObserveAuthenticated(
 
 extern "C" void ATG_HWID_CALL AtgHwid_ObserveAuthenticatedPeer(
     const wchar_t* account,
-    const char* gatewayPeer) {
+    const char* proxyPeer) {
     try {
         const auto reporter = CurrentReporter();
         if (!reporter) return;
         std::string peer;
-        if (!ValidPeer(gatewayPeer, peer)) return;
+        if (!ValidPeer(proxyPeer, peer)) return;
         Observe(reporter, account, std::move(peer));
     } catch (...) {
         // An optional observation must never fail the login.

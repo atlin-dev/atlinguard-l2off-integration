@@ -41,7 +41,7 @@ ATG_HWID_API void ATG_HWID_CALL AtgHwid_Stop(void);
 ATG_HWID_API void ATG_HWID_CALL AtgHwid_ObserveAuthenticated(const wchar_t* account, UINT_PTR socketHandle);
 
 /* Same, with the remote address as "a.b.c.d:port" or "[ipv6]:port". */
-ATG_HWID_API void ATG_HWID_CALL AtgHwid_ObserveAuthenticatedPeer(const wchar_t* account, const char* gatewayPeer);
+ATG_HWID_API void ATG_HWID_CALL AtgHwid_ObserveAuthenticatedPeer(const wchar_t* account, const char* proxyPeer);
 
 /* Result of the last report: ATG_HWID_STATUS_NONE, an HTTP status or ATG_HWID_STATUS_UNREACHABLE. */
 ATG_HWID_API int ATG_HWID_CALL AtgHwid_LastStatus(void);

@@ -4,7 +4,7 @@
 
 # Account/HWID history for L2OFF extenders
 
-This guide is for the author of the L2OFF GameServer extender. `AtlinGuardHwid.dll` tells [AtlinGuard](https://atlinguard.com) which account logged in, on which connection, after the `AuthD` accepts the account. AtlinGuard already knows which machine is behind each connection, so it can record the account with its machine. It is optional and observation-only: it never decides a login, and the extender keeps its native behavior when the DLL is missing, not started or unable to reach the TenantServer.
+This guide is for the author of the L2OFF GameServer extender. `AtlinGuardHwid.dll` tells [AtlinGuard](https://atlinguard.com) which account logged in, on which connection, after the `AuthD` accepts the account. AtlinGuard already knows which machine is behind each connection, so it can record the account with its machine. It is optional and observation-only: it never decides a login, and the extender keeps its native behavior when the DLL is missing, not started or unable to reach the AtlinGateway.
 
 The DLL is not an extender. It does not hook `L2Server.exe` and does not touch any packet, so it cannot conflict with the extender the server already runs; the game client sends nothing new to the GameServer.
 
@@ -34,7 +34,7 @@ int result = AtgHwid_Start(L"C:\\L2Server\\AtlinGuardHwid.ini");
 
 Call `AtgHwid_Stop()` during shutdown, also never from `DllMain`. Skipping it at process exit and freeing the library are both safe.
 
-Copy `AtlinGuardHwid.ini` to the path you pass to `AtgHwid_Start` and fill in `TokenFile` and `Port` with the values from the server operator. The GameServer and the TenantServer must run on the same machine, because the DLL only talks to `127.0.0.1`. A relative path, for the INI file or for `TokenFile`, is resolved against the current directory of `L2Server.exe`. The token file holds one line of 32 to 256 ASCII characters, and the user account that runs the GameServer needs read access to it.
+Copy `AtlinGuardHwid.ini` to the path you pass to `AtgHwid_Start` and fill in `TokenFile` and `Port` with the values from the server operator. The GameServer and the AtlinGateway must run on the same machine, because the DLL only talks to `127.0.0.1`. A relative path, for the INI file or for `TokenFile`, is resolved against the current directory of `L2Server.exe`. The token file holds one line of 32 to 256 ASCII characters, and the user account that runs the GameServer needs read access to it.
 
 ### 2. Report the authenticated login
 
@@ -45,19 +45,19 @@ AtgHwid_ObserveAuthenticated(accountName, (UINT_PTR)nativeSocketHandle);
 ```
 
 - `accountName`: the native account name (UTF-16).
-- `nativeSocketHandle`: the `SOCKET` of this GameServer connection. The DLL reads its remote address and port. Players reach the GameServer through the AtlinGuard gateway, so they share its address and only the port identifies the connection.
+- `nativeSocketHandle`: the `SOCKET` of this GameServer connection. The DLL reads its remote address and port. Players reach the GameServer through AtlinGateway, so they share its address and only the port identifies the connection.
 
 The call only queues the observation and returns at once. Call it once per accepted login. An extender that already keeps the full remote address can call `AtgHwid_ObserveAuthenticatedPeer(account, "127.0.0.1:40123")` instead, never with only the IP.
 
 ### 3. Log the result
 
-`AtgHwid_LastStatus()` returns the result of the last report: `ATG_HWID_STATUS_NONE` before the first one, the HTTP status of the TenantServer reply, or `ATG_HWID_STATUS_UNREACHABLE` when the TenantServer did not answer. `AtgHwid_Start` only checks the local configuration, so this is how the extender notices a wrong token or port. Log it when it changes, for example a few seconds after each login:
+`AtgHwid_LastStatus()` returns the result of the last report: `ATG_HWID_STATUS_NONE` before the first one, the HTTP status of the AtlinGateway reply, or `ATG_HWID_STATUS_UNREACHABLE` when the AtlinGateway did not answer. `AtgHwid_Start` only checks the local configuration, so this is how the extender notices a wrong token or port. Log it when it changes, for example a few seconds after each login:
 
 | Value | Meaning |
 |---|---|
 | `202` | accepted |
-| `401` | the token does not match the TenantServer |
-| `409` | the connection is unknown to the AtlinGuard gateway (wrong socket, or the player did not come through the gateway) |
-| `400` | the TenantServer refused the account or the address |
-| `503` | the history storage is unavailable on the TenantServer |
+| `401` | the token does not match the AtlinGateway |
+| `409` | the connection is unknown to AtlinGateway (wrong socket, or the player did not come through AtlinGateway) |
+| `400` | the AtlinGateway refused the account or the address |
+| `503` | the history storage is unavailable on the AtlinGateway |
 | `ATG_HWID_STATUS_UNREACHABLE` | nothing answered on the configured port |
